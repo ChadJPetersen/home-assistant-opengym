@@ -11,9 +11,9 @@ Self-host [openGym](https://github.com/DuarteSantos8/openGym) inside Home Assist
 
 ## Garmin fēnix 5S watch integration (experimental)
 
-This wrapper now pins **upstream openGym 1.4.4**, which includes the authenticated watch-relay endpoints. The separate [openGym Remote for Garmin project](https://github.com/ChadJPetersen/opengym-garmin) can use those endpoints directly to submit actual workout set-completion events—without a demo service, a new exposed port, or credentials for Home Assistant.
+This wrapper now pins **upstream openGym 1.4.5**, which includes official Garmin connectivity for supported devices. Update your phone app to 1.4.5 and check the [official Garmin app](https://github.com/DuarteSantos8/openGym/releases/tag/v1.4.5) before using the experimental project. Support for the original fēnix 5S is not confirmed. The upstream release also retains watch-relay code. The separate [openGym Remote for Garmin project](https://github.com/ChadJPetersen/opengym-garmin) can use those endpoints directly to submit actual workout set-completion events—without a demo service, a new exposed port, or credentials for Home Assistant.
 
-To pair, first back up and update this Home Assistant app, then connect the official Android openGym app to your self-hosted server. In signed-in openGym go to **Settings → Zepp OS watch → Pair a watch** and enter that one-time code in the Garmin Connect IQ app settings together with your existing HTTPS OpenGym mobile URL (`https://YOUR_HA_DOMAIN/opengym`). The watch uses OpenGym's generic watch mailbox; it is not a Zepp device. With the phone locked, queued events may not be applied until openGym is foregrounded again.
+For the experimental project, whose pairing instructions below were written for 1.4.4 and have not been verified with 1.4.5, first back up and update this Home Assistant app, then connect the official Android openGym app to your self-hosted server. In signed-in openGym go to **Settings → Zepp OS watch → Pair a watch** and enter that one-time code in the Garmin Connect IQ app settings together with your existing HTTPS OpenGym mobile URL (`https://YOUR_HA_DOMAIN/opengym`). The watch uses OpenGym's generic watch mailbox; it is not a Zepp device. With the phone locked, queued events may not be applied until openGym is foregrounded again.
 
 The Garmin watch application is experimental and has **not yet been compiled or tested on the original fēnix 5S**. See its [README](https://github.com/ChadJPetersen/opengym-garmin/blob/main/README.md) before sideloading.
 
@@ -153,7 +153,7 @@ Keep proxying the **entire Home Assistant site** to Home Assistant's port **8123
 1. **Preserve the full request path** and query string, including `/api/hassio_ingress/…`. Do not strip or rewrite Ingress URLs.
 2. **Support WebSockets** (HTTP/1.1, `Upgrade` and `Connection` headers).
 3. **Forward the original Host and HTTPS scheme** via `Host` and `X-Forwarded-Proto`.
-4. **Allow large request bodies** if you upload custom exercise videos/photos. `client_max_body_size 48m;` is a practical setting (openGym's default video limit is 40 MiB). Home Assistant Ingress streaming is enabled in the app.
+4. **Allow large request bodies** if you upload custom exercise videos/photos. `client_max_body_size 112m;` is a practical setting (openGym 1.4.5's default video limit is 100 MB). Home Assistant Ingress streaming is enabled in the app.
 
 In Home Assistant's **Settings → System → Network → HTTP server**, configure **Trust X-Forwarded-For** and **Trusted proxies** for your actual reverse-proxy IP/address if you're using a traditional reverse proxy. These settings are **not** needed for Home Assistant Cloud/Nabu Casa alone. Do not trust an entire LAN unless necessary.
 
@@ -161,7 +161,7 @@ Example **external nginx** proxy location (inside the existing HTTPS Home Assist
 
 ```nginx
 # Preserve the original path, including /api/hassio_ingress/...
-client_max_body_size 48m;
+client_max_body_size 112m;
 
 location / {
     proxy_pass http://HOME_ASSISTANT_IP:8123;
@@ -178,7 +178,7 @@ location / {
 
 Replace `HOME_ASSISTANT_IP` with the address your nginx host uses to reach Home Assistant. This snippet **does not** configure HTTPS certificates, DNS, firewalls, or a complete nginx server. Use it only if you already maintain an external nginx reverse proxy.
 
-**NGINX Proxy Manager:** continue using the **existing Home Assistant Proxy Host** (not a new openGym host), enable **Websockets Support**, and set `client_max_body_size 48m;` in its advanced settings *if needed for uploads*.
+**NGINX Proxy Manager:** continue using the **existing Home Assistant Proxy Host** (not a new openGym host), enable **Websockets Support**, and set `client_max_body_size 112m;` in its advanced settings *if needed for uploads*.
 
 **No external nginx?** Skip all of this section and install the app normally.
 

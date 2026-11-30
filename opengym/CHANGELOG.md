@@ -4,6 +4,18 @@ All notable changes to the **Home Assistant app wrapper** are recorded here, new
 
 Versions are `<openGym upstream version>-<Home Assistant wrapper revision>`. Revisions may contain application features, Home Assistant integration updates, or packaging fixes. Entries describe repository changes; production behavior still depends on Home Assistant and browser versions. Historical entries below summarize the commits made while the wrapper was first developed.
 
+## 1.4.5-0 — 2026-11-30
+
+### Updated
+- Pin the API and web images to [openGym 1.4.5](https://github.com/DuarteSantos8/openGym/releases/tag/v1.4.5), including upstream account-switching sync and media security fixes, redesigned watch integration, timed workouts and Coach improvements.
+- Match upstream's 112 MiB nginx media request limit (100 MB default video limit) on both Ingress and the mobile API. The regular API request limit remains 5 MiB; storage quota settings are unchanged. Updated example reverse proxies and documentation.
+
+### Compatibility
+- Back up the app before updating. Persistent storage remains at `/data/opengym`; upstream may migrate data on startup.
+- Update the phone app to 1.4.5 for official Garmin connectivity. Official support for the original fēnix 5S and compatibility of the separate experimental Garmin project are not verified.
+- Upstream now restricts the admin dashboard to counts by default. The wrapper does not opt into `ADMIN_DATA_VIEW`, trainers, library, OIDC, Strava or remote MCP; exposing/configuring those optional services is outside this upgrade.
+- Existing external proxy configurations may need a manual change from 48m to 112m for larger video uploads.
+
 ## 1.4.4-0 — 2026-11-09
 
 ### Updated
