@@ -164,7 +164,7 @@ Continue proxying the *whole Home Assistant site* to Home Assistant's port 8123.
 Example for **an existing HTTPS nginx Home Assistant server block**:
 
 ```nginx
-client_max_body_size 48m;
+client_max_body_size 112m;
 
 location / {
     proxy_pass http://HOME_ASSISTANT_IP:8123;
@@ -181,7 +181,7 @@ location / {
 
 Replace `HOME_ASSISTANT_IP` with the IP/hostname reachable *from your nginx server*. This is only a location snippet; it does not include TLS certificates, firewall rules, or the enclosing `server { }`.
 
-For **NGINX Proxy Manager**, configure the existing Home Assistant Proxy Host, enable **Websockets Support**, and, if you need media uploads, place `client_max_body_size 48m;` in its Advanced configuration. No custom location for openGym is required.
+For **NGINX Proxy Manager**, configure the existing Home Assistant Proxy Host, enable **Websockets Support**, and, if you need media uploads, place `client_max_body_size 112m;` in its Advanced configuration. No custom location for openGym is required.
 
 For **Home Assistant behind a traditional reverse proxy**, Home Assistant may also need `use_x_forwarded_for: true` and `trusted_proxies` configured under `http:` in Home Assistant's `configuration.yaml`; only include the IP(s) of trusted reverse proxies, not arbitrary clients. These settings are irrelevant to a plain local setup or Home Assistant Cloud by itself.
 

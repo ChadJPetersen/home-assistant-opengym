@@ -38,7 +38,7 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
 
     # Exercise photos/videos may require bodies larger than nginx defaults.
-    client_max_body_size 48m;
+    client_max_body_size 112m;
 
     # The dedicated mobile hostname must never serve the normal openGym UI.
     location / {
