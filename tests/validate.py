@@ -51,7 +51,17 @@ assert 'node --version && npm --version' in docker
 assert '8099' in nginx and '8100' in nginx and '127.0.0.1:3000' in nginx
 assert 'listen 8100;' in nginx and 'return 404;' in nginx
 assert 'EXPOSE 8099 8100' in docker
-assert 'api/media/' in nginx and '48m' in nginx
+# Both media routes must accept upstream's default 100 MB video plus overhead.
+# Keep normal API payloads capped independently.
+media_blocks = re.findall(r'location\s+\^~\s+/api/media/\s*\{([^}]+)\}', nginx)
+assert len(media_blocks) == 2, 'Expected Ingress and mobile API media routes'
+for block in media_blocks:
+    assert re.search(r'client_max_body_size\s+112m\s*;', block), 'Media proxy must match upstream 112 MiB limit'
+    assert 'proxy_request_buffering off;' in block
+api_blocks = re.findall(r'location\s+\^~\s+/api/\s*\{([^}]+)\}', nginx)
+assert len(api_blocks) == 2 and all(re.search(r'client_max_body_size\s+5m\s*;', block) for block in api_blocks)
+for proxy in (example, ha_snippet):
+    assert re.search(r'client_max_body_size\s+112m\s*;', proxy), 'External proxy example must match media limit'
 assert 'jq' in docker and 'jq -r' in run
 assert 'DATA_DIR=/data/opengym' in run
 assert 'FIRST_USER_ADMIN' in run and 'PASSWORD_LOGIN' in run
