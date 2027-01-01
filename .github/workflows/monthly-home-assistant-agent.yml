@@ -17,13 +17,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check API key configured
-        id: key
+      - name: Require OpenAI API key
         env:
           PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}
-        run: echo "present=$PRESENT" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "$PRESENT" != "true" ]; then
+            echo "::error title=Missing OpenAI API key::Add the OPENAI_API_KEY repository secret in Settings > Secrets and variables > Actions."
+            echo "Monthly compatibility review could not run: OPENAI_API_KEY is not configured." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Install validation dependencies
+        run: python3 -m pip install -q pyyaml
       - name: Read official Home Assistant releases and app-doc updates
-        if: steps.key.outputs.present == 'true'
         run: |
           python3 - <<'PY'
           import json,datetime,urllib.request
@@ -44,29 +49,34 @@ jobs:
                 result[key]=[{'tag':c['tag_name'],'url':c['html_url'],'notes':(c.get('body') or '')[:4000]} for c in data]
             except Exception as e: result[key]={'error':str(e)}
           open('.ha-compatibility-research.json','w').write(json.dumps(result,indent=2))
+          failed=[key for key,value in result.items() if isinstance(value,dict) and 'error' in value]
+          if failed:
+            raise SystemExit('Could not fetch required Home Assistant sources: '+', '.join(failed))
           PY
       - name: Propose only relevant compatibility changes
-        if: steps.key.outputs.present == 'true'
         uses: openai/codex-action@v1
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           permission-profile: ":workspace"
           prompt-file: .github/prompts/monthly-ha-compatibility.md
       - name: Validate proposed edits
-        if: steps.key.outputs.present == 'true'
         run: |
-          python3 -m pip install -q pyyaml
           python3 tests/validate.py
           python3 tests/check_release.py
           node tests/sensors.cjs
           sh -n opengym/rootfs/usr/local/bin/start-opengym
       - name: Export non-empty approved patch
-        if: steps.key.outputs.present == 'true'
         id: diff
         run: |
-          git add -N opengym README.md tests repository.yaml || true
-          git diff --binary -- opengym README.md tests repository.yaml > /tmp/ha-update.patch
-          test -s /tmp/ha-update.patch && echo "has_patch=true" >> "$GITHUB_OUTPUT" || echo "has_patch=false" >> "$GITHUB_OUTPUT"
+          git add -N -- opengym README.md tests repository.yaml
+          git diff --binary --no-renames HEAD -- opengym README.md tests repository.yaml > /tmp/ha-update.patch
+          if [ -s /tmp/ha-update.patch ]; then
+            echo "has_patch=true" >> "$GITHUB_OUTPUT"
+            echo "Compatibility review completed; proposed changes will be submitted for review." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "has_patch=false" >> "$GITHUB_OUTPUT"
+            echo "Compatibility review completed; no changes proposed." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: steps.diff.outputs.has_patch == 'true'
         with:
@@ -84,21 +94,28 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: compatibility-patch
+          path: ${{ runner.temp }}/compatibility-patch
       - name: Check patch file boundaries and apply
         shell: bash
         run: |
           set -euo pipefail
-          git apply --check ha-update.patch
-          git apply ha-update.patch
-          while IFS= read -r name; do
+          patch="$RUNNER_TEMP/compatibility-patch/ha-update.patch"
+          git apply --check --index "$patch"
+          git apply --index "$patch"
+          while IFS= read -r -d '' name; do
             case "$name" in
               opengym/*|tests/*|README.md|repository.yaml) ;;
               *) echo "Blocked change to $name"; exit 1;;
             esac
-          done < <(git diff --name-only)
+          done < <(git diff --cached --name-only --no-renames -z)
       - uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ github.token }}
+          add-paths: |
+            opengym/
+            tests/
+            README.md
+            repository.yaml
           branch: bot/monthly-home-assistant-compatibility
           delete-branch: true
           commit-message: "chore: propose Home Assistant compatibility updates"
