@@ -4,6 +4,17 @@ All notable changes to the **Home Assistant app wrapper** are recorded here, new
 
 Versions are `<openGym upstream version>-<Home Assistant wrapper revision>`. Revisions may contain application features, Home Assistant integration updates, or packaging fixes. Entries describe repository changes; production behavior still depends on Home Assistant and browser versions. Historical entries below summarize the commits made while the wrapper was first developed.
 
+## 1.4.7-0 — 2027-01-01
+
+### Updated
+- Upgrade the pinned API and web images from openGym 1.4.5 to [1.4.7](https://github.com/DuarteSantos8/openGym/releases/tag/v1.4.7), including [1.4.6](https://github.com/DuarteSantos8/openGym/releases/tag/v1.4.6) fixes. Highlights include training-max progression, updating routines after completed workouts, logging previous workouts, and improvements to watch connections and synchronization.
+- Treat a requested container shutdown as a normal exit, allowing the upstream API's new graceful shutdown handler to complete.
+
+### Home Assistant compatibility
+- CI now builds the upstream version declared in build.yaml rather than an outdated override. Startup and shutdown smoke tests exercise the reduced Linux capability set rolling out with Home Assistant Supervisor 2026.12. No additional privileges are requested.
+- The existing relative Ingress paths, disabled-by-default mobile port, upload limits, and persistent data location are unchanged. The app does not use the new Ingress prefix header to construct URLs.
+- Back up the app before updating and update the paired phone app to 1.4.7. Original fēnix 5S and optional AI/MCP features are not newly verified or enabled by this wrapper.
+
 ## 1.4.5-0 — 2026-11-30
 
 ### Updated

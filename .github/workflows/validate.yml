@@ -37,7 +37,8 @@ jobs:
       - name: Build addon for amd64
         run: |
           # Match the base image Supervisor actually injects on the user's system.
-          docker build --pull --build-arg BUILD_FROM=ghcr.io/home-assistant/base:latest --build-arg OPENGYM_VERSION=1.4.3 -t opengym-ha:test opengym
+          upstream="$(python3 -c 'import yaml; print(yaml.safe_load(open("opengym/build.yaml"))["args"]["OPENGYM_VERSION"])')"
+          docker build --pull --build-arg BUILD_FROM=ghcr.io/home-assistant/base:latest --build-arg "OPENGYM_VERSION=$upstream" -t opengym-ha:test opengym
           # Catch missing Node/npm in Home Assistant's base image before release.
           docker run --rm --entrypoint node opengym-ha:test --version
           docker run --rm --entrypoint npm opengym-ha:test --version
@@ -82,7 +83,8 @@ jobs:
           cat >/tmp/opengym-smoke/options.json <<'JSON'
           {"origin":"http://localhost:8123","password_login":true,"allow_guest":false,"first_user_admin":true,"session_days":30,"media_quota_mb":200,"media_uploads":true,"coach_disabled":false,"home_assistant_sensors":false,"ha_include_bodyweight":false,"ha_timezone":"UTC","ha_poll_seconds":120}
           JSON
-          docker run -d --name opengym-test -v /tmp/opengym-smoke:/data -p 127.0.0.1:18099:8099 -p 127.0.0.1:18100:8100 -p 127.0.0.1:18110:8110 \
+          # Supervisor 2026.12 drops these capabilities by default on new installations.
+          docker run -d --cap-drop=NET_RAW --cap-drop=MKNOD --cap-drop=AUDIT_WRITE --cap-drop=SETFCAP --name opengym-test -v /tmp/opengym-smoke:/data -p 127.0.0.1:18099:8099 -p 127.0.0.1:18100:8100 -p 127.0.0.1:18110:8110 \
             -v /tmp/ha-path-proxy/default.conf:/etc/nginx/http.d/ha-proxy.conf:ro \
             -v /tmp/ha-path-proxy/opengym.conf:/etc/nginx/ha-opengym.conf:ro \
             opengym-ha:test
@@ -115,3 +117,6 @@ jobs:
             -H 'Access-Control-Request-Headers: content-type,authorization' \
             http://127.0.0.1:18110/opengym/api/pair/redeem
           grep -qi '^access-control-allow-origin: https://localhost' /tmp/ha-path-cors.hdr
+          # A user-requested stop should drain requests and exit successfully.
+          docker stop --time 15 opengym-test
+          test "$(docker inspect --format '{{.State.ExitCode}}' opengym-test)" = "0"
